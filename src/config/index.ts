@@ -1,8 +1,10 @@
 // This file contains all the basic configuration logic for the app server to work
 import dotenv from 'dotenv';
 
+
 type ServerConfig = {
     PORT: number
+    DATABASE_URL: string
 }
 
 function loadEnv() {
@@ -13,5 +15,6 @@ function loadEnv() {
 loadEnv();
 
 export const serverConfig: ServerConfig = {
-    PORT: Number(process.env.PORT) || 3001
+    PORT: Number(process.env.PORT) || 3001,
+    DATABASE_URL : String(process.env.DATABASE_URL)
 };
