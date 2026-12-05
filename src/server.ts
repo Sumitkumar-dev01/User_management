@@ -29,6 +29,6 @@ app.use(genericErrorHandler);
 app.listen(serverConfig.PORT, () => {
     logger.info(`Server is running on http://localhost:${serverConfig.PORT}`);
     logger.info(`Press Ctrl+C to stop the server.`);
-    console.log("hey i interacting with server")
+    console.log(`server is running on the port ${serverConfig.PORT}`)
 
 });
