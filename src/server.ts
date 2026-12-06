@@ -9,6 +9,19 @@ const app = express();
 
 app.use(express.json());
 
+import cookieParser from "cookie-parser";
+app.use(express.json());
+app.use(cookieParser());
+app.use(attachCorrelationIdMiddleware);
+import swaggerUi from "swagger-ui-express";
+import { swaggerSpec } from "./config/swagger.config";
+
+app.use(
+    "/api-docs",
+    swaggerUi.serve,
+    swaggerUi.setup(swaggerSpec)
+);
+
 /**
  * Registering all the routers and their corresponding routes with out app server object.
  */
