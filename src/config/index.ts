@@ -2,10 +2,13 @@
 import dotenv from 'dotenv';
 
 
+
 type ServerConfig = {
     PORT: number
     DATABASE_URL: string
     JWT_SECRET: string;
+    FRONTEND_URL :string,
+    NODE_ENV:string
 }
 
 function loadEnv() {
@@ -18,5 +21,7 @@ loadEnv();
 export const serverConfig: ServerConfig = {
     PORT: Number(process.env.PORT) || 3001,
     DATABASE_URL : String(process.env.DATABASE_URL),
-    JWT_SECRET: process.env.JWT_SECRET || ""
+    JWT_SECRET: process.env.JWT_SECRET || "",
+    FRONTEND_URL: process.env.FRONTEND_URL || "http://localhost:5173",
+    NODE_ENV: process.env.NODE_ENV || "development",
 };

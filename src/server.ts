@@ -16,11 +16,25 @@ app.use(attachCorrelationIdMiddleware);
 import swaggerUi from "swagger-ui-express";
 import { swaggerSpec } from "./config/swagger.config";
 
+import cors from "cors";
+
+import { corsOptions } from "./config/cors.config";
+
+app.use(cors(corsOptions));
+
+app.use(express.json());
+
+app.use(cookieParser());
+
+app.use(attachCorrelationIdMiddleware);
+
 app.use(
     "/api-docs",
     swaggerUi.serve,
     swaggerUi.setup(swaggerSpec)
 );
+
+
 
 /**
  * Registering all the routers and their corresponding routes with out app server object.
