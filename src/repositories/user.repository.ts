@@ -64,4 +64,77 @@ export class UserRepository {
         return { admins, total };
     }
 
+    async findAdminById(id: number) {
+
+    return await prisma.user.findUnique({
+        where: {
+            id,
+            role: "ADMIN"
+        },
+        select: {
+            id: true,
+            name: true,
+            email: true,
+            role: true,
+            isVerified: true,
+            isActive: true,
+            createdAt: true,
+            updatedAt: true
+        }
+    });
+
 }
+
+async updateAdmin(
+    id: number,
+    data: {
+        name?: string;
+        email?: string;
+        password?: string;
+    }
+) {
+    return await prisma.user.update({
+        where: {
+            id,
+            role: "ADMIN"
+        },
+        data,
+        select: {
+            id: true,
+            name: true,
+            email: true,
+            role: true,
+            isVerified: true,
+            isActive: true,
+            createdAt: true,
+            updatedAt: true
+        }
+    });
+}
+
+async softDeleteAdmin(id: number) {
+
+    return await prisma.user.update({
+        where: {
+            id,
+            role: "ADMIN",
+            isActive: true
+        },
+        data: {
+            isActive: false
+        },
+        select: {
+            id: true,
+            name: true,
+            email: true,
+            role: true,
+            isVerified: true,
+            isActive: true,
+            createdAt: true,
+            updatedAt: true
+        }
+    });
+}
+
+}
+

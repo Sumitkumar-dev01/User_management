@@ -8,9 +8,14 @@ import {
     getAllAdmins
 } from "../../controllers/admin.controller";
 
+import {softDeleteAdmin} from "../../controllers/admin.controller";
+
+import { updateAdmin} from "../../controllers/admin.controller";
+
+import {getAdminById} from "../../controllers/admin.controller";
+
 
 const adminRouter = Router();
-adminRouter.get("/", getAllAdmins);
 
 adminRouter.use(
     authenticate,
@@ -23,6 +28,15 @@ adminRouter.post(
     createAdmin
 );
 
+adminRouter.get("/", getAllAdmins);
+
+
+adminRouter.get("/:id", getAdminById);
+
+
+adminRouter.patch("/:id", updateAdmin);
+
+adminRouter.delete("/:id", softDeleteAdmin);
 /**
  * @swagger
  * /admins:
@@ -114,6 +128,130 @@ adminRouter.post(
  *         description: Authentication required
  *       403:
  *         description: Access denied
+ *       500:
+ *         description: Internal server error
+ */
+
+
+/**
+ * @swagger
+ * /admins/{id}:
+ *   get:
+ *     summary: Get Admin by ID
+ *     description: Retrieve a specific Admin account. Only Super Admin can access this API.
+ *     tags: [Admin Management]
+ *     security:
+ *       - cookieAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         description: Unique ID of the Admin
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 2147483647
+ *           example: 2
+ *     responses:
+ *       200:
+ *         description: Admin fetched successfully
+ *       400:
+ *         description: Invalid Admin ID
+ *       401:
+ *         description: Authentication required
+ *       403:
+ *         description: Access denied
+ *       404:
+ *         description: Admin not found
+ *       500:
+ *         description: Internal server error
+ */
+
+
+/**
+ * @swagger
+ * /admins/{id}:
+ *   patch:
+ *     summary: Update Admin details
+ *     description: Only Super Admin can update an Admin account.
+ *     tags: [Admin Management]
+ *     security:
+ *       - cookieAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 2147483647
+ *           example: 2
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             minProperties: 1
+ *             additionalProperties: false
+ *             properties:
+ *               name:
+ *                 type: string
+ *                 example: Rahul Sharma
+ *               email:
+ *                 type: string
+ *                 format: email
+ *                 example: rahulsharma@example.com
+ *               password:
+ *                 type: string
+ *                 format: password
+ *                 example: Rahul@456
+ *     responses:
+ *       200:
+ *         description: Admin updated successfully
+ *       400:
+ *         description: Invalid input or duplicate email
+ *       401:
+ *         description: Authentication required
+ *       403:
+ *         description: Access denied
+ *       404:
+ *         description: Admin not found
+ *       500:
+ *         description: Internal server error
+ */
+
+
+/**
+ * @swagger
+ * /admins/{id}:
+ *   delete:
+ *     summary: Soft delete an Admin
+ *     description: Deactivate an Admin account without permanently deleting its data. Only Super Admin can access this API.
+ *     tags: [Admin Management]
+ *     security:
+ *       - cookieAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         description: Unique ID of the Admin
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 2147483647
+ *           example: 2
+ *     responses:
+ *       200:
+ *         description: Admin deactivated successfully
+ *       400:
+ *         description: Invalid ID or Admin already deactivated
+ *       401:
+ *         description: Authentication required
+ *       403:
+ *         description: Access denied
+ *       404:
+ *         description: Admin not found
  *       500:
  *         description: Internal server error
  */
