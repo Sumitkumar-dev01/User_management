@@ -1,28 +1,17 @@
-import { Request, Response, NextFunction } from "express";
-import type { Role } from "../generated/prisma/client";
-import {
-    UnauthorizedError,
-    ForbiddenError
-} from "../utils/errors/app.error";
+import type { RequestHandler } from "express";
+import type { PermissionCode } from "../generated/prisma/client";
+import { ForbiddenError, UnauthorizedError } from "../utils/errors";
 
-export const authorize = (...allowedRoles: Role[]) => {
-
-    return (
-        req: Request,
-        res: Response,
-        next: NextFunction
-    ) => {
-
+export const authorize = (permission: PermissionCode): RequestHandler => {
+    return (req, _res, next) => {
         if (!req.user) {
-            return next(
-                new UnauthorizedError("Authentication required")
-            );
+            next(new UnauthorizedError("Sign in to continue."));
+            return;
         }
 
-        if (!allowedRoles.includes(req.user.role)) {
-            return next(
-                new ForbiddenError("Access denied")
-            );
+        if (!req.permissions?.includes(permission)) {
+            next(new ForbiddenError("Your role does not have permission to perform this action."));
+            return;
         }
 
         next();

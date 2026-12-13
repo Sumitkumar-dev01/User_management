@@ -1,8 +1,9 @@
-import type { Role } from "../generated/prisma/client";
+import type { PermissionCode, Role } from "../generated/prisma/client";
 
 declare global {
     namespace Express {
         interface Request {
+            permissions?: readonly PermissionCode[];
             user?: {
                 id: number;
                 email: string;

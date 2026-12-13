@@ -12,7 +12,6 @@ datasource db {
   provider = "postgresql"
 }
 
-
 model TestUser {
   id        Int      @id @default(autoincrement())
   name      String
@@ -22,7 +21,6 @@ model TestUser {
   updatedAt DateTime @updatedAt
 }
 
-
 enum Role {
   SUPER_ADMIN
   ADMIN
@@ -30,13 +28,76 @@ enum Role {
 }
 
 model User {
-  id         Int      @id @default(autoincrement())
-  name       String
-  email      String   @unique
-  password   String
-  role       Role     @default(USER)
-  isVerified Boolean  @default(false)
-  isActive   Boolean  @default(true)
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  id                Int              @id @default(autoincrement())
+  name              String
+  email             String           @unique
+  password          String
+  role              Role             @default(USER)
+  accessRole        AccessRole       @relation(fields: [role], references: [code], onDelete: Restrict, onUpdate: Cascade)
+  refreshSessions   RefreshSession[]
+  isVerified        Boolean          @default(false)
+  isActive          Boolean          @default(true)
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+  passwordResets    PasswordReset[]
+  passwordChangedAt DateTime?
+}
+
+enum PermissionCode {
+  MANAGE_ADMINS
+  MANAGE_USERS
+}
+
+model AccessRole {
+  code        Role             @id
+  users       User[]
+  permissions RolePermission[]
+}
+
+model Permission {
+  code  PermissionCode   @id
+  roles RolePermission[]
+}
+
+model RolePermission {
+  roleCode       Role
+  permissionCode PermissionCode
+  role           AccessRole     @relation(fields: [roleCode], references: [code], onDelete: Cascade)
+  permission     Permission     @relation(fields: [permissionCode], references: [code], onDelete: Cascade)
+
+  @@id([roleCode, permissionCode])
+}
+
+model RefreshSession {
+  id        String         @id @default(uuid()) @db.Uuid
+  userId    Int
+  expiresAt DateTime
+  revokedAt DateTime?
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokens    RefreshToken[]
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model RefreshToken {
+  digest     String         @id @db.VarChar(64)
+  sessionId  String         @db.Uuid
+  consumedAt DateTime?
+  session    RefreshSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId])
+}
+
+model PasswordReset {
+  digest         String    @id @db.VarChar(64)
+  userId         Int
+  email          String
+  passwordDigest String    @db.VarChar(64)
+  consumedAt     DateTime?
+  expiresAt      DateTime
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
 }

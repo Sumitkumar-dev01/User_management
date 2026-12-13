@@ -1,16 +1,8 @@
 import bcrypt from "bcryptjs";
-
-import { UserRepository } from "../repositories/user.repository";
-
+import { UserRepository } from "../repositories";
 import { Prisma } from "../generated/prisma/client";
-
-import type {
-    RegisterUserDTO
-} from "../validators/user.validator";
-
-import {
-    ConflictError
-} from "../utils/errors/app.error";
+import type { GetUsersQuery, RegisterUserDTO, UpdateUserDTO } from "../validators";
+import { ConflictError, NotFoundError } from "../utils/errors";
 
 const userRepository = new UserRepository();
 
@@ -26,7 +18,7 @@ export class UserService {
             await userRepository.findByEmail(email);
 
         if (existingUser) {
-            throw new ConflictError("Email already exists");
+            throw new ConflictError("An account with this email already exists.");
         }
 
         // 2. Hash the password
@@ -68,9 +60,59 @@ export class UserService {
                 error instanceof Prisma.PrismaClientKnownRequestError
                 && error.code === "P2002"
             ) {
-                throw new ConflictError("Email already exists");
+                throw new ConflictError("An account with this email already exists.");
             }
 
+            throw error;
+        }
+    }
+
+    async getUsers({ page, limit, search, isActive, sortOrder }: GetUsersQuery) {
+        const where: Prisma.UserWhereInput = { isActive };
+
+        if (search) {
+            where.OR = [
+                { name: { contains: search, mode: "insensitive" } },
+                { email: { contains: search, mode: "insensitive" } }
+            ];
+        }
+
+        const { users, total } = await userRepository.findAllUsers(
+            where,
+            (page - 1) * limit,
+            limit,
+            sortOrder
+        );
+
+        return {
+            users,
+            pagination: {
+                total,
+                page,
+                limit,
+                totalPages: Math.ceil(total / limit),
+                hasNextPage: page * limit < total,
+                hasPreviousPage: page > 1 && total > 0
+            }
+        };
+    }
+
+    async updateUser(id: number, data: UpdateUserDTO) {
+        return this.writeUser(id, data);
+    }
+
+    async deactivateUser(id: number) {
+        return this.writeUser(id, { isActive: false });
+    }
+
+    private async writeUser(id: number, data: UpdateUserDTO & { isActive?: false }) {
+        try {
+            return await userRepository.updateRegularUser(id, data);
+        } catch (error) {
+            if (error instanceof Prisma.PrismaClientKnownRequestError) {
+                if (error.code === "P2025") throw new NotFoundError("User not found.");
+                if (error.code === "P2002") throw new ConflictError("An account with this email already exists.");
+            }
             throw error;
         }
     }

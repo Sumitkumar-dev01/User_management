@@ -1,25 +1,13 @@
 import { Router } from "express";
-import { authenticate } from "../../middlewares/auth.middleware";
-import { authorize } from "../../middlewares/role.middleware";
-import { validateRequestBody } from "../../validators";
-import { createAdminSchema } from "../../validators/admin.validator";
-import {
-    createAdmin,
-    getAllAdmins
-} from "../../controllers/admin.controller";
-
-import {softDeleteAdmin} from "../../controllers/admin.controller";
-
-import { updateAdmin} from "../../controllers/admin.controller";
-
-import {getAdminById} from "../../controllers/admin.controller";
-
+import { createAdmin, getAllAdmins, getAdminById, updateAdmin, softDeleteAdmin } from "../../controllers/index.controller";
+import { authenticate, authorize } from "../../middlewares/index.middleware";
+import { createAdminSchema, validateRequestBody } from "../../validators";
 
 const adminRouter = Router();
 
 adminRouter.use(
     authenticate,
-    authorize("SUPER_ADMIN")
+    authorize("MANAGE_ADMINS")
 );
 
 adminRouter.post(
@@ -59,6 +47,9 @@ adminRouter.delete("/:id", softDeleteAdmin);
  *             properties:
  *               name:
  *                 type: string
+ *                 minLength: 2
+ *                 maxLength: 20
+ *                 description: Letters and spaces only. Length is checked after trimming leading and trailing spaces.
  *                 example: Rahul Kumar
  *               email:
  *                 type: string
@@ -67,12 +58,16 @@ adminRouter.delete("/:id", softDeleteAdmin);
  *               password:
  *                 type: string
  *                 format: password
+ *                 minLength: 8
+ *                 maxLength: 15
  *                 example: Rahul@123
  *     responses:
  *       201:
  *         description: Admin created successfully
  *       400:
- *         description: Invalid input or email already exists
+ *         description: Invalid input
+ *       409:
+ *         description: Email already exists
  *       401:
  *         description: Authentication required
  *       403:
@@ -197,6 +192,9 @@ adminRouter.delete("/:id", softDeleteAdmin);
  *             properties:
  *               name:
  *                 type: string
+ *                 minLength: 2
+ *                 maxLength: 20
+ *                 description: Letters and spaces only. Length is checked after trimming leading and trailing spaces.
  *                 example: Rahul Sharma
  *               email:
  *                 type: string
@@ -205,6 +203,8 @@ adminRouter.delete("/:id", softDeleteAdmin);
  *               password:
  *                 type: string
  *                 format: password
+ *                 minLength: 8
+ *                 maxLength: 15
  *                 example: Rahul@456
  *     responses:
  *       200:

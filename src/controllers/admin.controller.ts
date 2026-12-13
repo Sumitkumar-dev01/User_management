@@ -1,14 +1,8 @@
 import { Request, Response, NextFunction } from "express";
 import { StatusCodes } from "http-status-codes";
-import { AdminService } from "../services/admin.service";
+import { AdminService } from "../services";
 
-import { getAdminsSchema } from "../validators/admin.validator";
-import { adminIdSchema } from "../validators/admin.validator";
-
-import {
-   
-    updateAdminSchema
-} from "../validators/admin.validator";
+import { adminIdSchema, getAdminsSchema, updateAdminSchema } from "../validators";
 
 const adminService = new AdminService();
 
@@ -40,18 +34,10 @@ export const getAllAdmins = async (
 
     try {
 
-        const query = getAdminsSchema.safeParse(req.query);
-
-        if (!query.success) {
-            return res.status(StatusCodes.BAD_REQUEST).json({
-                success: false,
-                message: "Invalid query parameters",
-                errors: query.error.flatten()
-            });
-        }
+        const query = getAdminsSchema.parse(req.query);
 
         const result = await adminService.getAllAdmins(
-            query.data
+            query
         );
 
         res.status(StatusCodes.OK).json({
@@ -75,18 +61,10 @@ export const getAdminById = async (
 
     try {
 
-        const params = adminIdSchema.safeParse(req.params);
-
-        if (!params.success) {
-            return res.status(StatusCodes.BAD_REQUEST).json({
-                success: false,
-                message: "Invalid Admin ID",
-                errors: params.error.flatten()
-            });
-        }
+        const params = adminIdSchema.parse(req.params);
 
         const admin = await adminService.getAdminById(
-            params.data.id
+            params.id
         );
 
         res.setHeader("Cache-Control", "no-store");
@@ -111,29 +89,13 @@ export const updateAdmin = async (
 
     try {
 
-        const params = adminIdSchema.safeParse(req.params);
+        const params = adminIdSchema.parse(req.params);
 
-        if (!params.success) {
-            return res.status(StatusCodes.BAD_REQUEST).json({
-                success: false,
-                message: "Invalid Admin ID",
-                errors: params.error.flatten()
-            });
-        }
-
-        const body = updateAdminSchema.safeParse(req.body);
-
-        if (!body.success) {
-            return res.status(StatusCodes.BAD_REQUEST).json({
-                success: false,
-                message: "Invalid update data",
-                errors: body.error.flatten()
-            });
-        }
+        const body = updateAdminSchema.parse(req.body);
 
         const admin = await adminService.updateAdmin(
-            params.data.id,
-            body.data
+            params.id,
+            body
         );
 
         res.setHeader("Cache-Control", "no-store");
@@ -158,18 +120,10 @@ export const softDeleteAdmin = async (
 
     try {
 
-        const params = adminIdSchema.safeParse(req.params);
-
-        if (!params.success) {
-            return res.status(StatusCodes.BAD_REQUEST).json({
-                success: false,
-                message: "Invalid Admin ID",
-                errors: params.error.flatten()
-            });
-        }
+        const params = adminIdSchema.parse(req.params);
 
         const admin = await adminService.softDeleteAdmin(
-            params.data.id
+            params.id
         );
 
         res.setHeader("Cache-Control", "no-store");

@@ -1,49 +1,77 @@
+import { createInterface } from "node:readline/promises";
+import { Writable } from "node:stream";
 import bcrypt from "bcryptjs";
-import prisma from "./client";
-import { UserRepository } from "../repositories/user.repository";
+import { Prisma } from "../generated/prisma/client";
+import { UserRepository } from "../repositories";
+import { registerUserSchema } from "../validators";
+import { prisma } from "./index";
 
-const userRepository = new UserRepository();
-
-async function seedSuperAdmin() {
-
-    const email = process.env.SUPER_ADMIN_EMAIL;
-    const password = process.env.SUPER_ADMIN_PASSWORD;
-
-    if (!email || !password) {
-        throw new Error("Super Admin credentials are missing");
+async function readAccountDetails() {
+    if (!process.stdin.isTTY || !process.stdout.isTTY) {
+        throw new Error("Run this command in an interactive terminal.");
     }
 
-    const existingSuperAdmin = await prisma.user.findFirst({
-        where: { role: "SUPER_ADMIN" }
+    let hideInput = false;
+    const output = new Writable({
+        write(chunk, _encoding, done) {
+            if (hideInput) {
+                done();
+                return;
+            }
+            process.stdout.write(chunk, done);
+        }
     });
+    const terminal = createInterface({ input: process.stdin, output, terminal: true, historySize: 0 });
+    const cancellation = new AbortController();
+    terminal.on("SIGINT", () => cancellation.abort());
+    const ask = (prompt: string) => terminal.question(prompt, { signal: cancellation.signal });
 
-    if (existingSuperAdmin) {
-        console.log("Super Admin already exists");
+    try {
+        const name = await ask("Name: ");
+        const email = await ask("Email: ");
+        process.stdout.write("Password (hidden): ");
+        hideInput = true;
+        const password = await ask("");
+        return registerUserSchema.safeParse({ name, email, password });
+    } finally {
+        if (hideInput) process.stdout.write("\n");
+        terminal.close();
+    }
+}
+
+async function createSuperAdmin() {
+    const account = await readAccountDetails();
+    if (!account.success) {
+        for (const issue of account.error.issues) console.error(issue.message);
+        process.exitCode = 1;
         return;
     }
 
-    const hashedPassword = await bcrypt.hash(password, 12);
-
-    await userRepository.createUser({
-        /**
-         * i have hardcoded the value of name i'll fix this issue.
-         */
-        name: "Sumit kumar",
+    const { name, email, password } = account.data;
+    const repository = new UserRepository();
+    await repository.createUser({
+        name,
         email,
-        password: hashedPassword,
+        password: await bcrypt.hash(password, 12),
         role: "SUPER_ADMIN",
         isVerified: true,
         isActive: true
     });
 
-    console.log("Super Admin created successfully");
+    console.log("Super admin created successfully.");
 }
 
-seedSuperAdmin()
-    .catch((error) => {
-        console.error("Seeding failed:", error);
+createSuperAdmin()
+    .catch(error => {
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+            console.error("An account with this email already exists.");
+        } else if (error instanceof Error && error.name === "AbortError") {
+            console.error("Super admin creation cancelled.");
+        } else if (!process.stdin.isTTY || !process.stdout.isTTY) {
+            console.error("Run this command in an interactive terminal.");
+        } else {
+            console.error("Could not create the super admin. Check the database connection and migration status.");
+        }
         process.exitCode = 1;
     })
-    .finally(async () => {
-        await prisma.$disconnect();
-    });
+    .finally(() => prisma.$disconnect());

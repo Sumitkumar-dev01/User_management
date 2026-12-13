@@ -1,7 +1,6 @@
 import express from 'express';
-import { pingHandler } from '../../controllers/ping.controller';
-import {  validateRequestBody } from '../../validators';
-import { pingSchema } from '../../validators/ping.validator';
+import { pingHandler } from '../../controllers/index.controller';
+import { pingSchema, validateRequestBody } from '../../validators';
 
 const pingRouter = express.Router();
 

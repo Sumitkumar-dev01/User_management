@@ -1,11 +1,11 @@
 import { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
 import { serverConfig } from "../config";
-import { UserRepository } from "../repositories/user.repository";
+import { UserRepository } from "../repositories";
 import {
     UnauthorizedError,
     ForbiddenError
-} from "../utils/errors/app.error";
+} from "../utils/errors";
 
 const userRepository = new UserRepository();
 
@@ -34,7 +34,11 @@ export const authenticate = async (
         // 3. Validate token payload
         if (
             typeof decoded === "string" ||
-            !Number.isInteger(decoded.userId)
+            !Number.isInteger(decoded.userId) ||
+            (decoded.sessionId !== undefined && (
+                typeof decoded.sessionId !== "string" ||
+                !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(decoded.sessionId)
+            ))
         ) {
             throw new UnauthorizedError(
                 "Invalid access token"
@@ -43,13 +47,19 @@ export const authenticate = async (
 
         // 4. Find user in database
         const user = await userRepository.findById(
-            decoded.userId
+            decoded.userId,
+            decoded.sessionId
         );
 
         if (!user) {
             throw new UnauthorizedError(
-                "User not found"
+                "Your session has ended. Sign in again."
             );
+        }
+
+        if (!decoded.sessionId && user.passwordChangedAt &&
+            (typeof decoded.iat !== "number" || decoded.iat * 1000 <= user.passwordChangedAt.getTime())) {
+            throw new UnauthorizedError("Your session has ended. Sign in again.");
         }
 
         // 5. Check account status
@@ -66,6 +76,7 @@ export const authenticate = async (
             role: user.role
         };
 
+        req.permissions = user.accessRole.permissions.map(grant => grant.permissionCode);
         next();
 
     } catch (error) {
@@ -85,3 +96,4 @@ export const authenticate = async (
         next(error);
     }
 };
+

@@ -1,5 +1,5 @@
 import { NextFunction, Request, Response } from "express";
-import logger from "../config/logger.config";
+import { logger } from "../config";
 
 export const pingHandler = async (req: Request, res: Response, next: NextFunction) => {
     logger.info("Ping request received");
@@ -8,4 +8,4 @@ export const pingHandler = async (req: Request, res: Response, next: NextFunctio
 
 // 1. have some unique id generator
 
-// 2. put the id in the current request 
+// 2. put the id in the current request

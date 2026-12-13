@@ -1,19 +1,19 @@
 // import bcrypt from "bcryptjs";
-// import { UserRepository } from "../repositories/user.repository";
+// import { UserRepository } from "../repositories";
 // import { CreateAdminDTO } from "../dto/admin.dto";
-// import { BadRequestError } from "../utils/errors/app.error";
+// import { BadRequestError } from "../utils/errors";
 
 // import type { Prisma } from "../generated/prisma/client";
-// import type { GetAdminsQuery } from "../validators/admin.validator";
-// import { NotFoundError } from "../utils/errors/app.error";
+// import type { GetAdminsQuery } from "../validators";
+// import { NotFoundError } from "../utils/errors";
 
-// import type {UpdateAdminDTO} from "../validators/admin.validator";
+// import type {UpdateAdminDTO} from "../validators";
 
 // import {
 //     getAdminsSchema,
 //     adminIdSchema,
 //     updateAdminSchema
-// } from "../validators/admin.validator";
+// } from "../validators";
 
 
 
@@ -237,19 +237,20 @@
 
 
 import bcrypt from "bcryptjs";
-import { UserRepository } from "../repositories/user.repository";
+import { UserRepository } from "../repositories";
 import { Prisma } from "../generated/prisma/client";
 
 import type {
     CreateAdminDTO,
     GetAdminsQuery,
     UpdateAdminDTO
-} from "../validators/admin.validator";
+} from "../validators";
 
 import {
     BadRequestError,
+    ConflictError,
     NotFoundError
-} from "../utils/errors/app.error";
+} from "../utils/errors";
 
 const userRepository = new UserRepository();
 
@@ -264,7 +265,7 @@ export class AdminService {
             await userRepository.findByEmail(email);
 
         if (existingUser) {
-            throw new BadRequestError("Email already exists");
+            throw new ConflictError("An account with this email already exists.");
         }
 
         const hashedPassword = await bcrypt.hash(password, 12);
@@ -377,7 +378,7 @@ export class AdminService {
                 await userRepository.findByEmail(data.email);
 
             if (existingUser) {
-                throw new BadRequestError("Email already exists");
+                throw new ConflictError("An account with this email already exists.");
             }
         }
 
@@ -419,8 +420,8 @@ export class AdminService {
             ) {
 
                 if (error.code === "P2002") {
-                    throw new BadRequestError(
-                        "Email already exists"
+                    throw new ConflictError(
+                        "An account with this email already exists."
                     );
                 }
 

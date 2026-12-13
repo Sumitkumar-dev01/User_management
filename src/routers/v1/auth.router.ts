@@ -1,20 +1,11 @@
 import { Router } from "express";
-import { login } from "../../controllers/auth.controller";
-import { validateRequestBody } from "../../validators";
-import { loginSchema } from "../../validators/auth.validator";
+import { forgotPassword, getMe, login, logout, refresh, registerUser, resetPassword } from "../../controllers/index.controller";
+import { authenticate, authorize } from "../../middlewares/index.middleware";
+import { forgotPasswordSchema, loginSchema, registerUserSchema, resetPasswordSchema, validateRequestBody } from "../../validators";
 
-import { authenticate } from "../../middlewares/auth.middleware";
-import { getMe } from "../../controllers/auth.controller";
-
-import { authorize } from "../../middlewares/role.middleware";
-import {
-    registerUser
-} from "../../controllers/user.controller";
-
-import {
-    registerUserSchema
-} from "../../validators/user.validator";
 const authRouter = Router();
+
+
 
 /**
  * @swagger
@@ -48,6 +39,13 @@ const authRouter = Router();
  *         description: Invalid credentials
  *       403:
  *         description: Account is inactive
+ *       429:
+ *         description: Too many login attempts from this IP address
+ *         headers:
+ *           Retry-After:
+ *             description: Seconds to wait before retrying
+ *             schema:
+ *               type: integer
  *       500:
  *         description: Internal server error
  */
@@ -99,7 +97,7 @@ authRouter.get("/me", authenticate, getMe);
 authRouter.get(
     "/super-admin-test",
     authenticate,
-    authorize("SUPER_ADMIN"),
+    authorize("MANAGE_ADMINS"),
     (req, res) => {
         res.status(200).json({
             success: true,
@@ -139,6 +137,9 @@ authRouter.post(
  *             properties:
  *               name:
  *                 type: string
+ *                 minLength: 2
+ *                 maxLength: 20
+ *                 description: Letters and spaces only. Length is checked after trimming leading and trailing spaces.
  *                 example: Amit Kumar
  *               email:
  *                 type: string
@@ -147,6 +148,8 @@ authRouter.post(
  *               password:
  *                 type: string
  *                 format: password
+ *                 minLength: 8
+ *                 maxLength: 15
  *                 example: Amit@123
  *     responses:
  *       201:
@@ -159,6 +162,76 @@ authRouter.post(
  *         description: Internal server error
  */
 
+
+/**
+ * @swagger
+ * /auth/refresh:
+ *   post:
+ *     summary: Refresh the current login session
+ *     description: Uses the refreshToken cookie and rotates both authentication cookies. No request body is required.
+ *     tags: [Authentication]
+ *     responses:
+ *       200:
+ *         description: Session refreshed
+ *       401:
+ *         description: Refresh session is missing, expired, revoked, or reused
+ */
+authRouter.post("/refresh", refresh);
+
+/**
+ * @swagger
+ * /auth/logout:
+ *   post:
+ *     summary: Logout from the application
+ *     description: Revokes the refresh session and clears both authentication cookies.
+ *     tags: [Authentication]
+ *     responses:
+ *       200:
+ *         description: Logout successful
+ *       500:
+ *         description: Internal server error
+ */
+authRouter.post("/logout", logout);
+
+/**
+ * @swagger
+ * /auth/forgot-password:
+ *   post:
+ *     summary: Request a password reset email
+ *     tags: [Authentication]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [email]
+ *             properties:
+ *               email: { type: string, format: email }
+ *     responses:
+ *       202: { description: Request accepted }
+ *       400: { description: Invalid email }
+ *       429: { description: Too many requests }
+ *       503: { description: Password reset queue unavailable }
+ * /auth/reset-password:
+ *   post:
+ *     summary: Set a new password using a one-time reset token
+ *     tags: [Authentication]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [token, password]
+ *             properties:
+ *               token: { type: string }
+ *               password: { type: string, format: password, minLength: 8, maxLength: 15 }
+ *     responses:
+ *       200: { description: Password reset and existing sessions revoked }
+ *       400: { description: Invalid input or expired or used token }
+ */
+authRouter.post("/forgot-password", validateRequestBody(forgotPasswordSchema), forgotPassword);
+authRouter.post("/reset-password", validateRequestBody(resetPasswordSchema), resetPassword);
+
 export default authRouter;
-
-

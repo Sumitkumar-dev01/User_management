@@ -1,6 +1,6 @@
 import type { CorsOptions } from "cors";
 
-import { serverConfig } from "./index";
+import { serverConfig } from "./server.config";
 
 const allowedOrigins = serverConfig.FRONTEND_URL
     .split(",")
