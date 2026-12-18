@@ -32,6 +32,10 @@ function requestKey(kind: "email" | "ip", value: string) {
 function queueFailureReason(error: unknown) {
     if (!(error instanceof Error)) return "unknown";
     const message = error.message;
+    if (message === "QUEUE_REDIS_URL is missing.") return "queue-redis-url-missing";
+    if (message === "JWT_SECRET is missing.") return "jwt-secret-missing";
+    if (message === "Invalid Redis protocol.") return "redis-url-wrong-protocol";
+    if (error instanceof TypeError && "code" in error && error.code === "ERR_INVALID_URL") return "redis-url-malformed";
     if (/WRONGPASS|NOAUTH|authentication/i.test(message)) return "redis-authentication";
     if (/quota|request limit|max.*requests/i.test(message)) return "redis-quota";
     if (/timeout|ETIMEDOUT/i.test(message)) return "redis-timeout";
@@ -45,7 +49,8 @@ export async function enqueuePasswordReset(email: string, ip: string) {
     let phase = "configuration";
     try {
         const url = process.env.QUEUE_REDIS_URL?.trim();
-        if (!url || !serverConfig.JWT_SECRET) throw new Error("Password reset queue is not configured.");
+        if (!url) throw new Error("QUEUE_REDIS_URL is missing.");
+        if (!serverConfig.JWT_SECRET.trim()) throw new Error("JWT_SECRET is missing.");
         if (!["redis:", "rediss:"].includes(new URL(url).protocol)) throw new Error("Invalid Redis protocol.");
 
         phase = "connection";
