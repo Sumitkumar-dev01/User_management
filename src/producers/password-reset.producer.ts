@@ -1,7 +1,7 @@
 import { createHmac, randomUUID } from "node:crypto";
 import { Queue } from "bullmq";
 import IORedis from "ioredis";
-import { passwordResetQueueName, serverConfig } from "../config";
+import { logger, passwordResetQueueName, serverConfig } from "../config";
 import type { PasswordResetJob } from "../config";
 import { AppError, TooManyRequest } from "../utils/errors";
 
@@ -12,12 +12,12 @@ function createProducer(url: string) {
         lazyConnect: true,
         enableOfflineQueue: false,
         maxRetriesPerRequest: 1,
-        connectTimeout: 1000,
-        commandTimeout: 1500
+        connectTimeout: 5000,
+        commandTimeout: 5000
     });
     redis.on("error", () => undefined);
 
-    const ready = redis.connect().catch(() => undefined);
+    const ready = redis.connect().then(() => ({ ok: true } as const), (error: unknown) => ({ ok: false, error } as const));
     const queue = new Queue<PasswordResetJob>(passwordResetQueueName, { connection: redis });
     queue.on("error", () => undefined);
     return { redis, queue, ready };
@@ -29,12 +29,31 @@ function requestKey(kind: "email" | "ip", value: string) {
         .digest("hex");
 }
 
+function queueFailureReason(error: unknown) {
+    if (!(error instanceof Error)) return "unknown";
+    const message = error.message;
+    if (/WRONGPASS|NOAUTH|authentication/i.test(message)) return "redis-authentication";
+    if (/quota|request limit|max.*requests/i.test(message)) return "redis-quota";
+    if (/timeout|ETIMEDOUT/i.test(message)) return "redis-timeout";
+    if (/certificate|TLS|SSL/i.test(message)) return "redis-tls";
+    if (/ENOTFOUND|EAI_AGAIN|ECONNREFUSED/i.test(message)) return "redis-unreachable";
+    if (/NOPERM|unsupported|unknown command/i.test(message)) return "redis-command-unavailable";
+    return "unknown";
+}
+
 export async function enqueuePasswordReset(email: string, ip: string) {
+    let phase = "configuration";
     try {
-        const url = process.env.QUEUE_REDIS_URL;
+        const url = process.env.QUEUE_REDIS_URL?.trim();
         if (!url || !serverConfig.JWT_SECRET) throw new Error("Password reset queue is not configured.");
+        if (!["redis:", "rediss:"].includes(new URL(url).protocol)) throw new Error("Invalid Redis protocol.");
+
+        phase = "connection";
         const { redis, queue, ready } = producer ??= createProducer(url);
-        await ready;
+        const initialConnection = await ready;
+        if (redis.status !== "ready" && !initialConnection.ok) throw initialConnection.error;
+
+        phase = "rate-limit";
 
         const ipLimitKey = "user-management:password-reset:ip:" + requestKey("ip", ip);
         const [count, retryAfter] = await redis.eval(`
@@ -47,6 +66,7 @@ export async function enqueuePasswordReset(email: string, ip: string) {
             throw new TooManyRequest("Too many password reset requests. Please try again later.", Math.max(1, retryAfter));
         }
 
+        phase = "enqueue";
         await queue.add("send-reset-email", { email }, {
             jobId: randomUUID(),
             deduplication: { id: requestKey("email", email), ttl: 60_000 },
@@ -57,6 +77,7 @@ export async function enqueuePasswordReset(email: string, ip: string) {
         });
     } catch (error) {
         if (error instanceof TooManyRequest) throw error;
+        logger.warn("Password reset queue unavailable", { phase, reason: queueFailureReason(error) });
         throw new AppError(503, "PASSWORD_RESET_UNAVAILABLE", "Password reset is temporarily unavailable.");
     }
 }
