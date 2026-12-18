@@ -15,12 +15,17 @@ function createProducer(url: string) {
         connectTimeout: 5000,
         commandTimeout: 5000
     });
-    redis.on("error", () => undefined);
+    let connectionReason = "unknown";
+    redis.on("error", error => {
+        const reason = queueFailureReason(error);
+        if (reason !== "unknown") connectionReason = reason;
+    });
+    redis.on("ready", () => { connectionReason = "unknown"; });
 
     const ready = redis.connect().then(() => ({ ok: true } as const), (error: unknown) => ({ ok: false, error } as const));
     const queue = new Queue<PasswordResetJob>(passwordResetQueueName, { connection: redis });
     queue.on("error", () => undefined);
-    return { redis, queue, ready };
+    return { redis, queue, ready, getConnectionReason: () => connectionReason };
 }
 
 function requestKey(kind: "email" | "ip", value: string) {
@@ -36,7 +41,9 @@ function queueFailureReason(error: unknown) {
     if (message === "JWT_SECRET is missing.") return "jwt-secret-missing";
     if (message === "Invalid Redis protocol.") return "redis-url-wrong-protocol";
     if (error instanceof TypeError && "code" in error && error.code === "ERR_INVALID_URL") return "redis-url-malformed";
-    if (/WRONGPASS|NOAUTH|authentication/i.test(message)) return "redis-authentication";
+    if (error instanceof URIError) return "redis-url-credential-encoding";
+    if (/WRONGPASS|NOAUTH|authentication|invalid password|invalid username/i.test(message)) return "redis-authentication";
+    if (/connection is closed|socket closed/i.test(message)) return "redis-connection-closed";
     if (/quota|request limit|max.*requests/i.test(message)) return "redis-quota";
     if (/timeout|ETIMEDOUT/i.test(message)) return "redis-timeout";
     if (/certificate|TLS|SSL/i.test(message)) return "redis-tls";
@@ -82,7 +89,12 @@ export async function enqueuePasswordReset(email: string, ip: string) {
         });
     } catch (error) {
         if (error instanceof TooManyRequest) throw error;
-        logger.warn("Password reset queue unavailable", { phase, reason: queueFailureReason(error) });
+        const reportedReason = queueFailureReason(error);
+        const connectionReason = phase === "connection" ? producer?.getConnectionReason() : undefined;
+        logger.warn("Password reset queue unavailable", {
+            phase,
+            reason: connectionReason && connectionReason !== "unknown" ? connectionReason : reportedReason
+        });
         throw new AppError(503, "PASSWORD_RESET_UNAVAILABLE", "Password reset is temporarily unavailable.");
     }
 }
