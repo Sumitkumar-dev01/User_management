@@ -10,7 +10,11 @@ type SendResetEmail = (recipient: string, resetUrl: string) => Promise<void>;
 export function startPasswordResetWorker(url: string, resetPage: URL, sendEmail: SendResetEmail) {
     if (!serverConfig.JWT_SECRET) throw new Error("JWT_SECRET is required by the password reset worker.");
 
-    const redis = new IORedis(url, { maxRetriesPerRequest: null });
+    const redis = new IORedis(url, {
+        protocol: 2,
+        disableClientInfo: true,
+        maxRetriesPerRequest: null
+    });
     redis.on("error", () => undefined);
     const repository = new PasswordResetRepository();
 

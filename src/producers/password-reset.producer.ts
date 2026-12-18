@@ -9,6 +9,8 @@ let producer: ReturnType<typeof createProducer> | undefined;
 
 function createProducer(url: string) {
     const redis = new IORedis(url, {
+        protocol: 2,
+        disableClientInfo: true,
         lazyConnect: true,
         enableOfflineQueue: false,
         maxRetriesPerRequest: 1,
