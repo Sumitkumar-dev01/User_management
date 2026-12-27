@@ -41,6 +41,7 @@ model User {
   updatedAt         DateTime         @updatedAt
   passwordResets    PasswordReset[]
   passwordChangedAt DateTime?
+  sessionsRevokedAt DateTime?
 }
 
 enum PermissionCode {
@@ -106,6 +107,7 @@ enum ActivityAction {
   CREATED
   UPDATED
   DEACTIVATED
+  REACTIVATED
 }
 
 model ActivityLog {

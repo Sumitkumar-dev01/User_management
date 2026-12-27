@@ -3,3 +3,4 @@ export { forgotPassword, getMe, login, logout, refresh, resetPassword } from "./
 export { pingHandler } from "./ping.controller";
 export { createUser, deactivateUser, getUsers, registerUser, updateUser } from "./user.controller";
 export { listActivity } from "./activity-log.controller";
+export { reactivateAccount } from "./account-lifecycle.controller";

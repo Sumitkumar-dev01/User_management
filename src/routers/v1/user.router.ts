@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { listActivity, createUser, deactivateUser, getUsers, updateUser } from "../../controllers/index.controller";
+import { listActivity, reactivateAccount, createUser, deactivateUser, getUsers, updateUser } from "../../controllers/index.controller";
 import { authenticate, authorize } from "../../middlewares/index.middleware";
 import { registerUserSchema, validateRequestBody } from "../../validators";
 
@@ -149,5 +149,8 @@ userRouter.get("/", getUsers);
 userRouter.get("/activity", listActivity("USER"));
 userRouter.patch("/:id", updateUser);
 userRouter.delete("/:id", deactivateUser);
+
+userRouter.get("/:id/history", listActivity("USER", true));
+userRouter.patch("/:id/reactivate", reactivateAccount("USER"));
 
 export default userRouter;

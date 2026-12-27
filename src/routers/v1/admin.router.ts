@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { listActivity, createAdmin, getAllAdmins, getAdminById, updateAdmin, softDeleteAdmin } from "../../controllers/index.controller";
+import { listActivity, reactivateAccount, createAdmin, getAllAdmins, getAdminById, updateAdmin, softDeleteAdmin } from "../../controllers/index.controller";
 import { authenticate, authorize } from "../../middlewares/index.middleware";
 import { createAdminSchema, validateRequestBody } from "../../validators";
 
@@ -256,5 +256,8 @@ adminRouter.delete("/:id", softDeleteAdmin);
  *       500:
  *         description: Internal server error
  */
+
+adminRouter.get("/:id/history", listActivity("ADMIN", true));
+adminRouter.patch("/:id/reactivate", reactivateAccount("ADMIN"));
 
 export default adminRouter;

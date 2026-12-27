@@ -49,6 +49,7 @@ export class UserRepository {
                 role: true,
                 isActive: true,
                 passwordChangedAt: true,
+                sessionsRevokedAt: true,
                 accessRole: {
                     select: {
                         permissions: { select: { permissionCode: true } }
@@ -107,7 +108,7 @@ export class UserRepository {
     async updateManagedAccount(
         id: number,
         role: "USER" | "ADMIN",
-        data: { name?: string; email?: string; password?: string; isActive?: false },
+        data: { name?: string; email?: string; password?: string; isActive?: boolean },
         actor: ActivityActor
     ) {
         return prisma.$transaction(async transaction => {
@@ -115,16 +116,28 @@ export class UserRepository {
             await transaction.$queryRaw`SELECT id FROM "User" WHERE id = ${id} AND role = ${role}::"Role" FOR UPDATE`;
             const where = { id, role };
             const previous = await transaction.user.findUniqueOrThrow({ where, select: accountSummary });
-            const deactivating = data.isActive === false;
+            if (data.isActive === true && previous.isActive) return previous;
+
+            const revokedAt = data.isActive !== undefined ? new Date() : undefined;
             const account = await transaction.user.update({
-                where: { ...where, isActive: deactivating && role === "ADMIN" ? true : undefined },
-                data,
+                where: { ...where, isActive: data.isActive === false && role === "ADMIN" ? true : undefined },
+                data: { ...data, sessionsRevokedAt: revokedAt },
                 select: accountSummary
             });
 
+            if (revokedAt) {
+                await transaction.refreshSession.updateMany({
+                    where: { userId: id, revokedAt: null, expiresAt: { gt: revokedAt } },
+                    data: { revokedAt }
+                });
+            }
+
             if (data.password !== undefined || previous.name !== account.name ||
                 previous.email !== account.email || previous.isActive !== account.isActive) {
-                await recordActivity(transaction, actor, account, deactivating ? "DEACTIVATED" : "UPDATED", previous);
+                const action = previous.isActive === account.isActive
+                    ? "UPDATED"
+                    : account.isActive ? "REACTIVATED" : "DEACTIVATED";
+                await recordActivity(transaction, actor, account, action, previous);
             }
             return account;
         });

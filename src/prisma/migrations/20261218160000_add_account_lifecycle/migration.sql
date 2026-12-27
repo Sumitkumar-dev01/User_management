@@ -1,0 +1,2 @@
+ALTER TYPE "ActivityAction" ADD VALUE 'REACTIVATED';
+ALTER TABLE "User" ADD COLUMN "sessionsRevokedAt" TIMESTAMP(3);

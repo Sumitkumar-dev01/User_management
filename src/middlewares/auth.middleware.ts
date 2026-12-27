@@ -57,8 +57,9 @@ export const authenticate = async (
             );
         }
 
-        if (!decoded.sessionId && user.passwordChangedAt &&
-            (typeof decoded.iat !== "number" || decoded.iat * 1000 <= user.passwordChangedAt.getTime())) {
+        const passwordChanged = user.passwordChangedAt &&
+            (typeof decoded.iat !== "number" || decoded.iat * 1000 <= user.passwordChangedAt.getTime());
+        if (!decoded.sessionId && (user.sessionsRevokedAt || passwordChanged)) {
             throw new UnauthorizedError("Your session has ended. Sign in again.");
         }
 
