@@ -4,3 +4,4 @@ export { pingHandler } from "./ping.controller";
 export { createUser, deactivateUser, getUsers, registerUser, updateUser } from "./user.controller";
 export { listActivity } from "./activity-log.controller";
 export { reactivateAccount } from "./account-lifecycle.controller";
+export { getProfile, updateProfile, getProfilePhoto, uploadProfilePhoto, removeProfilePhoto } from "./profile.controller";

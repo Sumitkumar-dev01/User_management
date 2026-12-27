@@ -42,6 +42,10 @@ model User {
   passwordResets    PasswordReset[]
   passwordChangedAt DateTime?
   sessionsRevokedAt DateTime?
+  phone             String?
+  city              String?
+  country           String?
+  profilePhoto      ProfilePhoto?
 }
 
 enum PermissionCode {
@@ -125,4 +129,11 @@ model ActivityLog {
 
   @@index([targetRole, createdAt, id])
   @@index([targetRole, targetId, createdAt, id])
+}
+
+model ProfilePhoto {
+  userId      Int    @id
+  contentType String
+  bytes       Bytes
+  user        User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
