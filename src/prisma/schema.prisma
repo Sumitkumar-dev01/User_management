@@ -101,3 +101,26 @@ model PasswordReset {
   @@index([userId])
   @@index([expiresAt])
 }
+
+enum ActivityAction {
+  CREATED
+  UPDATED
+  DEACTIVATED
+}
+
+model ActivityLog {
+  id          Int            @id @default(autoincrement())
+  actorId     Int
+  actorEmail  String
+  actorRole   Role
+  targetId    Int
+  targetRole  Role
+  targetName  String
+  targetEmail String
+  action      ActivityAction
+  changes     Json
+  createdAt   DateTime       @default(now())
+
+  @@index([targetRole, createdAt, id])
+  @@index([targetRole, targetId, createdAt, id])
+}

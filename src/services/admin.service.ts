@@ -237,7 +237,7 @@
 
 
 import bcrypt from "bcryptjs";
-import { UserRepository } from "../repositories";
+import { UserRepository, type ActivityActor } from "../repositories";
 import { Prisma } from "../generated/prisma/client";
 
 import type {
@@ -257,7 +257,7 @@ const userRepository = new UserRepository();
 export class AdminService {
 
     // 1. Create Admin
-    async createAdmin(data: CreateAdminDTO) {
+    async createAdmin(data: CreateAdminDTO, actor: ActivityActor) {
 
         const { name, email, password } = data;
 
@@ -277,7 +277,7 @@ export class AdminService {
             role: "ADMIN",
             isVerified: true,
             isActive: true
-        });
+        }, actor);
 
         return {
             id: admin.id,
@@ -362,7 +362,7 @@ export class AdminService {
     }
 
     // 4. Update Admin
-    async updateAdmin(id: number, data: UpdateAdminDTO) {
+    async updateAdmin(id: number, data: UpdateAdminDTO, actor: ActivityActor) {
 
         const admin =
             await userRepository.findAdminById(id);
@@ -407,9 +407,11 @@ export class AdminService {
 
         try {
 
-            return await userRepository.updateAdmin(
+            return await userRepository.updateManagedAccount(
                 id,
-                updateData
+                "ADMIN",
+                updateData,
+                actor
             );
 
         } catch (error) {
@@ -437,7 +439,7 @@ export class AdminService {
     }
 
 
-    async softDeleteAdmin(id: number) {
+    async softDeleteAdmin(id: number, actor: ActivityActor) {
 
     // 1. Check whether Admin exists
     const admin = await userRepository.findAdminById(id);
@@ -456,7 +458,7 @@ export class AdminService {
     // 3. Deactivate Admin
     try {
 
-        return await userRepository.softDeleteAdmin(id);
+        return await userRepository.updateManagedAccount(id, "ADMIN", { isActive: false }, actor);
 
     } catch (error) {
 

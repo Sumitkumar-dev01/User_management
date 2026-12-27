@@ -1,3 +1,4 @@
+import { recordActivity, type ActivityActor } from "./activity-log.repository";
 import { prisma } from "../prisma";
 import type { Prisma, Role } from "../generated/prisma/client";
 
@@ -14,9 +15,17 @@ const accountSummary = {
 
 export class UserRepository {
 
-    async createUser({ role, ...data }: Omit<Prisma.UserCreateInput, "accessRole"> & { role: Role }) {
-        return await prisma.user.create({
-            data: { ...data, accessRole: { connect: { code: role } } }
+    async createUser(
+        { role, ...data }: Omit<Prisma.UserCreateInput, "accessRole"> & { role: Role },
+        actor?: ActivityActor
+    ) {
+        const createData = { ...data, accessRole: { connect: { code: role } } };
+        if (!actor) return prisma.user.create({ data: createData });
+
+        return prisma.$transaction(async transaction => {
+            const account = await transaction.user.create({ data: createData, select: accountSummary });
+            await recordActivity(transaction, actor, account, "CREATED");
+            return account;
         });
     }
 
@@ -91,84 +100,33 @@ export class UserRepository {
         return { accounts, total };
     }
 
-    async updateRegularUser(id: number, data: { name?: string; email?: string; isActive?: false }) {
-        return prisma.user.update({
-            where: { id, role: "USER" },
-            data,
-            select: accountSummary
+    async findAdminById(id: number) {
+        return prisma.user.findUnique({ where: { id, role: "ADMIN" }, select: accountSummary });
+    }
+
+    async updateManagedAccount(
+        id: number,
+        role: "USER" | "ADMIN",
+        data: { name?: string; email?: string; password?: string; isActive?: false },
+        actor: ActivityActor
+    ) {
+        return prisma.$transaction(async transaction => {
+            // Lock the row so the before snapshot matches the version being updated.
+            await transaction.$queryRaw`SELECT id FROM "User" WHERE id = ${id} AND role = ${role}::"Role" FOR UPDATE`;
+            const where = { id, role };
+            const previous = await transaction.user.findUniqueOrThrow({ where, select: accountSummary });
+            const deactivating = data.isActive === false;
+            const account = await transaction.user.update({
+                where: { ...where, isActive: deactivating && role === "ADMIN" ? true : undefined },
+                data,
+                select: accountSummary
+            });
+
+            if (data.password !== undefined || previous.name !== account.name ||
+                previous.email !== account.email || previous.isActive !== account.isActive) {
+                await recordActivity(transaction, actor, account, deactivating ? "DEACTIVATED" : "UPDATED", previous);
+            }
+            return account;
         });
     }
-
-    async findAdminById(id: number) {
-
-    return await prisma.user.findUnique({
-        where: {
-            id,
-            role: "ADMIN"
-        },
-        select: {
-            id: true,
-            name: true,
-            email: true,
-            role: true,
-            isVerified: true,
-            isActive: true,
-            createdAt: true,
-            updatedAt: true
-        }
-    });
-
-}
-
-async updateAdmin(
-    id: number,
-    data: {
-        name?: string;
-        email?: string;
-        password?: string;
-    }
-) {
-    return await prisma.user.update({
-        where: {
-            id,
-            role: "ADMIN"
-        },
-        data,
-        select: {
-            id: true,
-            name: true,
-            email: true,
-            role: true,
-            isVerified: true,
-            isActive: true,
-            createdAt: true,
-            updatedAt: true
-        }
-    });
-}
-
-async softDeleteAdmin(id: number) {
-
-    return await prisma.user.update({
-        where: {
-            id,
-            role: "ADMIN",
-            isActive: true
-        },
-        data: {
-            isActive: false
-        },
-        select: {
-            id: true,
-            name: true,
-            email: true,
-            role: true,
-            isVerified: true,
-            isActive: true,
-            createdAt: true,
-            updatedAt: true
-        }
-    });
-}
-
 }

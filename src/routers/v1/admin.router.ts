@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { createAdmin, getAllAdmins, getAdminById, updateAdmin, softDeleteAdmin } from "../../controllers/index.controller";
+import { listActivity, createAdmin, getAllAdmins, getAdminById, updateAdmin, softDeleteAdmin } from "../../controllers/index.controller";
 import { authenticate, authorize } from "../../middlewares/index.middleware";
 import { createAdminSchema, validateRequestBody } from "../../validators";
 
@@ -19,6 +19,7 @@ adminRouter.post(
 adminRouter.get("/", getAllAdmins);
 
 
+adminRouter.get("/activity", listActivity("ADMIN"));
 adminRouter.get("/:id", getAdminById);
 
 

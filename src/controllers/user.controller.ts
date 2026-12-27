@@ -45,7 +45,7 @@ export const createUser = async (
     try {
 
         const user = await userService.registerUser(
-            req.body
+            req.body, req.user!
         );
 
         res.setHeader("Cache-Control", "no-store");
@@ -71,7 +71,7 @@ export const getUsers = async (req: Request, res: Response) => {
 export const updateUser = async (req: Request, res: Response) => {
     const { id } = userIdSchema.parse(req.params);
     const changes = updateUserSchema.parse(req.body ?? {});
-    const user = await userService.updateUser(id, changes);
+    const user = await userService.updateUser(id, changes, req.user!);
 
     res.setHeader("Cache-Control", "no-store");
     res.status(StatusCodes.OK).json({ success: true, message: "User updated successfully", data: user });
@@ -79,7 +79,7 @@ export const updateUser = async (req: Request, res: Response) => {
 
 export const deactivateUser = async (req: Request, res: Response) => {
     const { id } = userIdSchema.parse(req.params);
-    const user = await userService.deactivateUser(id);
+    const user = await userService.deactivateUser(id, req.user!);
 
     res.setHeader("Cache-Control", "no-store");
     res.status(StatusCodes.OK).json({ success: true, message: "User deactivated successfully", data: user });

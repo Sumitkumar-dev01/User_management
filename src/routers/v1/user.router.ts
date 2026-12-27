@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { createUser, deactivateUser, getUsers, updateUser } from "../../controllers/index.controller";
+import { listActivity, createUser, deactivateUser, getUsers, updateUser } from "../../controllers/index.controller";
 import { authenticate, authorize } from "../../middlewares/index.middleware";
 import { registerUserSchema, validateRequestBody } from "../../validators";
 
@@ -146,6 +146,7 @@ userRouter.post(
  *         description: Regular user not found
  */
 userRouter.get("/", getUsers);
+userRouter.get("/activity", listActivity("USER"));
 userRouter.patch("/:id", updateUser);
 userRouter.delete("/:id", deactivateUser);
 

@@ -1,5 +1,5 @@
 import bcrypt from "bcryptjs";
-import { UserRepository } from "../repositories";
+import { UserRepository, type ActivityActor } from "../repositories";
 import { Prisma } from "../generated/prisma/client";
 import type { GetUsersQuery, RegisterUserDTO, UpdateUserDTO } from "../validators";
 import { ConflictError, NotFoundError } from "../utils/errors";
@@ -8,7 +8,7 @@ const userRepository = new UserRepository();
 
 export class UserService {
 
-    async registerUser(data: RegisterUserDTO) {
+    async registerUser(data: RegisterUserDTO, actor?: ActivityActor) {
 
         const { name, email, password } = data;
 
@@ -39,7 +39,7 @@ export class UserService {
                 role: "USER",
                 isVerified: false,
                 isActive: true
-            });
+            }, actor);
 
             // 4. Return safe User details
 
@@ -97,17 +97,17 @@ export class UserService {
         };
     }
 
-    async updateUser(id: number, data: UpdateUserDTO) {
-        return this.writeUser(id, data);
+    async updateUser(id: number, data: UpdateUserDTO, actor: ActivityActor) {
+        return this.writeUser(id, data, actor);
     }
 
-    async deactivateUser(id: number) {
-        return this.writeUser(id, { isActive: false });
+    async deactivateUser(id: number, actor: ActivityActor) {
+        return this.writeUser(id, { isActive: false }, actor);
     }
 
-    private async writeUser(id: number, data: UpdateUserDTO & { isActive?: false }) {
+    private async writeUser(id: number, data: UpdateUserDTO & { isActive?: false }, actor: ActivityActor) {
         try {
-            return await userRepository.updateRegularUser(id, data);
+            return await userRepository.updateManagedAccount(id, "USER", data, actor);
         } catch (error) {
             if (error instanceof Prisma.PrismaClientKnownRequestError) {
                 if (error.code === "P2025") throw new NotFoundError("User not found.");
